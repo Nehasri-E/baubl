@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "@fontsource/young-serif/latin-400.css";
+@import "@fontsource-variable/instrument-sans/index.css";
+
+/*
+ * Design tokens — "dusk and frost"
+ *  frost  page background, a cold pale blue-white (not cream)
+ *  paper  raised surfaces (cards, overlays)
+ *  ink    deep pine-teal for text and every outline
+ *  dusk   the night sky behind the 3D scene
+ *  berry  primary action
+ *  brass  glow / highlight / "gold" decor
+ *  fir    tree green, success
+ * UI language: "stickers" — 2px ink outline + hard offset shadow.
+ */
+@theme {
+  --color-frost: #e8f0f3;
+  --color-paper: #fbfdfd;
+  --color-ink: #0f2b2e;
+  --color-ink-soft: #4a6366;
+  --color-dusk: #0d1830;
+  --color-dusk-2: #1b2d4d;
+  --color-berry: #c8283f;
+  --color-berry-deep: #9c1a2e;
+  --color-brass: #f2b63c;
+  --color-fir: #2e7d5b;
+
+  /* names MagicUI components expect */
+  --color-background: var(--color-frost);
+  --color-border: var(--color-ink);
+
+  --font-display: "Young Serif", Georgia, serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-sticker: 4px 4px 0 0 var(--color-ink);
+  --shadow-sticker-sm: 2px 2px 0 0 var(--color-ink);
+
+  /* MagicUI animations */
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+
+  @keyframes shimmer-slide {
+    to {
+      transform: translate(calc(100cqw - 100%), 0);
+    }
+  }
+  @keyframes spin-around {
+    0% {
+      transform: translateZ(0) rotate(0);
+    }
+    15%,
+    35% {
+      transform: translateZ(0) rotate(90deg);
+    }
+    65%,
+    85% {
+      transform: translateZ(0) rotate(270deg);
+    }
+    100% {
+      transform: translateZ(0) rotate(360deg);
+    }
+  }
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes marquee-vertical {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
+}
+
+html {
+  background: var(--color-frost);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+::selection {
+  background: var(--color-brass);
+  color: var(--color-ink);
+}
+
+/* Reusable sticker surfaces */
+.sticker {
+  background: var(--color-paper);
+  border: 2px solid var(--color-ink);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sticker);
+}
+.sticker-flat {
+  background: var(--color-paper);
+  border: 2px solid var(--color-ink);
+  border-radius: 12px;
+}
+
+/* Playground sits on a night sky; everything else is frost */
+.night {
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--color-dusk-2) 0%, var(--color-dusk) 70%);
+  color: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
