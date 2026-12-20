@@ -1,8 +1,6 @@
 import { orderChanged, type OrderNotice } from "../notifications";
 import type { User, CustomerContact, Design, DesignStatus, Order, Placement, Vendor } from "../types";
-import { localRepo } from "./local";
 import { amplifyRepo } from "./amplify";
-import { awsMode } from "../aws-config";
 
 export interface SaveDesignInput {
   id?: string;
@@ -27,8 +25,8 @@ export type CreateOrderInput = Pick<
 > & { deliveryAddress: string };
 
 /**
- * Everything the UI needs from a backend. `local.ts` implements it on localStorage so the app
- * runs with zero setup; an Amplify (AppSync/DynamoDB) implementation can be dropped in here.
+ * Everything the UI needs from a backend. `amplify.ts` implements it on AppSync + DynamoDB.
+ * (`local.ts` is a localStorage implementation kept only for the unit tests.)
  */
 export interface Repo {
   getContact(userId: string): Promise<CustomerContact | null>;
@@ -54,7 +52,7 @@ export interface Repo {
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;
 }
 
-const backend = awsMode ? amplifyRepo : localRepo;
+const backend = amplifyRepo;
 function notify(order: Order) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(orderChanged));
   return order;

@@ -1,12 +1,19 @@
 version: 1
-frontend:
+backend:
   phases:
-    preBuild:
-      commands:
-        - npm ci
     build:
       commands:
-        - NEXT_PUBLIC_BAUBL_BACKEND=aws npm run build
+        - npm ci
+        # Backend tooling is installed here, not in package.json (its bundled deps break `npm ci`).
+        - npm install --no-save @aws-amplify/backend @aws-amplify/backend-cli aws-cdk-lib constructs @aws-sdk/client-cognito-identity-provider @types/aws-lambda
+        - npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID
+        - npx ampx generate outputs --branch $AWS_BRANCH --app-id $AWS_APP_ID
+frontend:
+  phases:
+    # No second `npm ci`: the backend phase already installed everything, including the backend types.
+    build:
+      commands:
+        - npm run build
   artifacts:
     baseDirectory: .next
     files:
