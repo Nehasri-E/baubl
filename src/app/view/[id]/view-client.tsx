@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { TreeCanvasLazy } from "@/components/playground/tree-canvas-lazy";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { awsMode } from "@/lib/aws-config";
+import { readTreeFragment } from "@/lib/tree-link";
 import { repo } from "@/lib/repo";
 import { toast } from "@/lib/store/toast";
 import type { Design } from "@/lib/types";
@@ -16,6 +18,12 @@ export function ViewClient({ id }: { id: string }) {
 
   useEffect(() => {
     if (!ready) return;
+    if (!awsMode && id === "shared") {
+      const showTree = () => setDesign(readTreeFragment(window.location.hash));
+      showTree();
+      window.addEventListener("hashchange", showTree);
+      return () => window.removeEventListener("hashchange", showTree);
+    }
     let active = true;
     void repo.getDesign(id).then(value => { if (active) setDesign(value); }).catch(error => { if (active) { setDesign(null); toast(error instanceof Error ? error.message : "Could not load tree."); } });
     return () => { active = false; };
@@ -48,7 +56,7 @@ export function ViewClient({ id }: { id: string }) {
 
       <div className="sticker absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] px-4 py-3 text-ink md:left-5 md:top-5">
         <h1 className="truncate text-2xl">{design.name}</h1>
-        <p className="text-sm text-ink-soft">by {design.ownerName}</p>
+        <p className="text-sm text-ink-soft">{design.ownerName ? "by " + design.ownerName : "Shared tree"}</p>
       </div>
 
       {ready && !user && (

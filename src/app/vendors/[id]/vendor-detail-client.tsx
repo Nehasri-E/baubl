@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { decorTotal, inr } from "@/lib/catalog";
 import { dotsFromPlacements } from "@/lib/generate";
+import { addressError } from "@/lib/validation";
 import { repo } from "@/lib/repo";
 import { toast } from "@/lib/store/toast";
 import type { Design, Vendor } from "@/lib/types";
@@ -23,6 +24,8 @@ export function VendorDetailClient({ id }: { id: string }) {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [designId, setDesignId] = useState<string>(preselected ?? "");
   const [address, setAddress] = useState("");
+  const [addressTouched, setAddressTouched] = useState(false);
+  const problem = addressError(address);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -60,7 +63,9 @@ export function VendorDetailClient({ id }: { id: string }) {
 
   async function sendRequest(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || !design || !vendor) return;
+    if (!user || !design || !vendor || sending) return;
+    setAddressTouched(true);
+    if (problem) return;
     setSending(true);
     try {
       const order = await repo.createOrder({
@@ -73,12 +78,12 @@ export function VendorDetailClient({ id }: { id: string }) {
         decorTotal: decor,
         makingCharge: vendor.makingCharge,
         customerNote: note.trim() || undefined,
-        deliveryAddress: address.trim() || undefined,
+        deliveryAddress: address.trim(),
       });
       toast(`Request sent to ${vendor.name}`);
       router.push(`/orders/${order.id}`);
-    } catch {
-      toast("Couldn't send the request. Try again.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn't send the request. Try again.");
       setSending(false);
     }
   }
@@ -179,18 +184,27 @@ export function VendorDetailClient({ id }: { id: string }) {
                 )}
 
                 <label className="block text-sm font-semibold">
-                  Delivery address
+                  Delivery address (required)
                   <textarea
+                    required
+                    maxLength={1000}
+                    onBlur={() => setAddressTouched(true)}
+                    onInvalid={() => setAddressTouched(true)}
+                    aria-invalid={addressTouched && !!problem}
+                    aria-describedby="address-help"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     rows={2}
                     className="sticker-flat mt-1 w-full p-2 text-sm font-normal"
                   />
                 </label>
+                <p id="address-help" role="status" className={addressTouched && problem ? "text-sm font-semibold text-berry" : "text-xs text-ink-soft"}>
+                  {addressTouched && problem ? problem : "Include your building, street and city. Use a fictional address for testing."}
+                </p>
                 <label className="block text-sm font-semibold">
                   Note to the vendor <span className="font-normal text-ink-soft">(optional)</span>
                   <textarea
-                    value={note}
+                    maxLength={1000} value={note}
                     onChange={(e) => setNote(e.target.value)}
                     rows={2}
                     placeholder="Tree height, delivery date, anything special"

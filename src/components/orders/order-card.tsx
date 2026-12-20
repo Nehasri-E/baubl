@@ -14,7 +14,7 @@ import { StatusPill } from "./status-pill";
 export function OrderCard({ order, viewer }: { order: Order; viewer: "CUSTOMER" | "VENDOR" }) {
   const [design, setDesign] = useState<Design | null>(null);
   useEffect(() => {
-    void repo.getDesign(order.designId).then(setDesign);
+    void repo.getDesign(order.designId).then(setDesign).catch(() => setDesign(null));
   }, [order.designId]);
 
   const action = nextAction(order, viewer);

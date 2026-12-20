@@ -54,7 +54,7 @@ test("order request rejects unrelated designs", async () => {
 });
 test("server derives price and participant identities from stored models", async () => {
   const r = await resolver("create-order");
-  const out = r.request({identity:customer,args:{customerNote:"hello"},stash:{
+  const out = r.request({identity:customer,args:{customerNote:"hello",deliveryAddress:"12 Test Lane, Town"},stash:{
     design:{id:"d",name:"Tree",ownerName:"Customer",placements:JSON.stringify([{decorId:"star-gold"},{decorId:"bauble-red"}])},
     vendor:{id:"vendor",owner:"vendor",name:"Vendor",makingCharge:500},
   }});
@@ -70,4 +70,13 @@ test("all catalog IDs and prices match the server resolver table", () => {
   const expected = Object.fromEntries([...catalog.matchAll(/id: "([^"]+)",[\s\S]*?price: (\d+),/g)].map(m=>[m[1],Number(m[2])]));
   const actual = JSON.parse(source.match(/const PRICES = (\{[^}]+\})/)[1]);
   assert.deepEqual(actual,expected);
+});
+
+test("cloud order request rejects missing or blank address", async () => {
+  const r = await resolver("create-order");
+  for (const deliveryAddress of [undefined, "", "   "]) {
+    assert.throws(() => r.request({ identity:customer, args:{deliveryAddress}, stash:{
+      design:{placements:[{decorId:"star-gold"}]},vendor:{}
+    }}), /delivery address/);
+  }
 });

@@ -12,6 +12,8 @@ import { TreeCanvasLazy } from "@/components/playground/tree-canvas-lazy";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { costLines, decorLink, decorTotal, inr } from "@/lib/catalog";
+import { awsMode } from "@/lib/aws-config";
+import { treeFragment } from "@/lib/tree-link";
 import { repo } from "@/lib/repo";
 import { toast } from "@/lib/store/toast";
 import type { Design } from "@/lib/types";
@@ -73,21 +75,19 @@ export function SummaryClient({ id }: { id: string }) {
   const total = decorTotal(design.placements);
 
   async function rename(name: string) {
-    const updated = await repo.renameDesign(design!.id, name);
-    setDesign(updated);
+    try {
+      setDesign(await repo.renameDesign(design!.id, name));
+    } catch { toast("Could not rename the tree. Try again."); }
   }
 
   async function share() {
-    const url = `${window.location.origin}/view/${design!.id}`;
+    const path = awsMode ? "/view/" + design!.id : "/view/shared" + treeFragment(design!);
+    const url = window.location.origin + path;
     try {
-      if (navigator.share) {
-        await navigator.share({ title: design!.name, url });
-        return;
-      }
       await navigator.clipboard.writeText(url);
-      toast("Link copied. Anyone can view this tree.");
+      toast("Tree link copied.");
     } catch {
-      /* user dismissed the share sheet */
+      window.prompt("Copy this tree link", url);
     }
   }
 

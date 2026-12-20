@@ -72,7 +72,7 @@ export const schema = a.schema({
 
   requestOrder: a.mutation().arguments({
     designId: a.id().required(), vendorId: a.id().required(),
-    customerNote: a.string(), deliveryAddress: a.string(),
+    customerNote: a.string(), deliveryAddress: a.string().required(),
   }).returns(a.ref("Order"))
     .authorization(allow => [allow.authenticated()])
     .handler([

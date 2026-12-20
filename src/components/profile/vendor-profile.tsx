@@ -7,6 +7,7 @@ import { OrderCard } from "@/components/orders/order-card";
 import { PortfolioImage } from "@/components/vendors/portfolio-image";
 import { Button } from "@/components/ui/button";
 import { storePortfolioPhoto, removePortfolioPhoto } from "@/lib/image";
+import { vendorError } from "@/lib/validation";
 import { uid } from "@/lib/ids";
 import { isActive } from "@/lib/orders";
 import { repo } from "@/lib/repo";
@@ -109,7 +110,7 @@ export function VendorProfile({ user }: { user: User }) {
               onBlur={(e) => {
                 const caption = e.target.value.trim();
                 if (caption !== p.caption)
-                  void patch({ portfolio: vendor.portfolio.map((x) => (x.id === p.id ? { ...x, caption } : x)) });
+                  void patch({ portfolio: vendor.portfolio.map((x) => (x.id === p.id ? { ...x, caption } : x)) }).catch(() => toast("Could not save caption."));
               }}
               className="w-full bg-transparent px-3 py-2 text-sm outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-berry"
             />
@@ -165,7 +166,7 @@ function Detail({
 }: {
   label: string;
   value: string;
-  onSave: (v: string) => void;
+  onSave: (v: string) => Promise<void>;
   type?: string;
 }) {
   return (
@@ -175,7 +176,20 @@ function Detail({
         key={value}
         type={type}
         defaultValue={value}
-        onBlur={(e) => e.target.value !== value && onSave(e.target.value)}
+        maxLength={100}
+        onBlur={async (e) => {
+          const input = e.currentTarget;
+          const next = input.value.trim();
+          if (next === value) return;
+          try {
+            const error = vendorError(label, next);
+            if (error) throw new Error(error);
+            await onSave(next);
+          } catch (error) {
+            input.value = value;
+            toast(error instanceof Error ? error.message : "Could not save this field.");
+          }
+        }}
         className="sticker-flat mt-1 h-10 w-full px-3 text-sm font-normal"
       />
     </label>

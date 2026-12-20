@@ -14,6 +14,7 @@ export function request(ctx) {
   }
   const customerNote = (ctx.args.customerNote ?? "").trim();
   const deliveryAddress = (ctx.args.deliveryAddress ?? "").trim();
+  if (deliveryAddress.length < 8 || !deliveryAddress.replaceAll(",", " ").includes(" ")) util.error("Include a street and city in the delivery address.");
   if (customerNote.length > 1000 || deliveryAddress.length > 1000) util.error("Note or address too long.");
   const now = util.time.nowISO8601();
   return {

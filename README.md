@@ -14,6 +14,19 @@ No setup needed: by default the app uses a **local-storage database** and **demo
 (`src/lib/repo/local.ts`, `src/lib/auth.tsx`). Sign in as a customer (Aarav, Meera) or a vendor
 (Pinecone & Co., Hearth & Holly, Frostline Studio, The Tinsel Shed) to try both sides of an order.
 
+### Testing without a cloud account
+
+Use one browser profile for the whole order. Choose Aarav Mehta, open Pinecone & Co.
+under Vendors, enter a fictional address and send a request. Switch profiles by signing out.
+Use Pinecone to quote, Aarav to accept and simulate payment, then Pinecone to start and deliver.
+Run `npm test` for automated checks.
+
+These are browser-local demo profiles. Anyone using that browser can select them.
+Never use real customer details. The address check tests basic format only.
+Shared demo links include a snapshot of the tree name and decorations. Recipients still
+need access to the same running site. Orders and profiles stay in the original browser.
+Use the cloud configuration below for real email verification and shared order data.
+
 ## Pages
 
 | Route | What |

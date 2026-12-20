@@ -80,7 +80,7 @@ export function OrderClient({ id }: { id: string }) {
   }
 
   const quoteValue = Number(price);
-  const validQuote = Number.isFinite(quoteValue) && quoteValue > 0;
+  const validQuote = Number.isSafeInteger(quoteValue) && quoteValue > 0 && quoteValue <= 100000000;
   const finished = TERMINAL.includes(order.status);
 
   return (
@@ -191,7 +191,7 @@ export function OrderClient({ id }: { id: string }) {
                     Your price (₹)
                     <input
                       type="number"
-                      min={1}
+                      required min={1} max={100000000} step={1}
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                       className="sticker-flat mt-1 h-10 w-full px-3 text-sm font-normal"

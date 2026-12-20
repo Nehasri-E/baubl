@@ -23,8 +23,7 @@ export type CreateOrderInput = Pick<
   | "decorTotal"
   | "makingCharge"
   | "customerNote"
-  | "deliveryAddress"
->;
+> & { deliveryAddress: string };
 
 /**
  * Everything the UI needs from a backend. `local.ts` implements it on localStorage so the app

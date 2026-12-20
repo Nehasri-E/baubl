@@ -31,9 +31,11 @@ export function CustomerProfile({ user }: { user: User }) {
   const history = orders.filter((o) => !isActive(o));
 
   async function remove(d: Design) {
-    await repo.deleteDesign(d.id);
-    toast(`Deleted “${d.name}”`);
-    void load();
+    try {
+      await repo.deleteDesign(d.id);
+      toast(`Deleted “${d.name}”`);
+      await load();
+    } catch { toast("Could not delete the draft. Refresh and try again."); }
   }
 
   return (

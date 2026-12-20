@@ -2,6 +2,7 @@ import { generateClient } from "aws-amplify/data";
 import { fetchAuthSession } from "aws-amplify/auth";
 import type { Schema } from "../../../amplify/data/resource";
 import { configureAws } from "../aws-config";
+import { addressError } from "../validation";
 import { uid } from "../ids";
 import type { Design, Order, Vendor, Placement, PortfolioItem } from "../types";
 import type { Repo } from "./index";
@@ -177,6 +178,8 @@ export const amplifyRepo: Repo = {
   },
   async createOrder(input) {
     await requireOwner(input.customerId);
+    const problem = addressError(input.deliveryAddress);
+    if (problem) throw new Error(problem);
     const c = await client();
     const row = required(await c.mutations.requestOrder({ designId: input.designId, vendorId: input.vendorId, customerNote: input.customerNote, deliveryAddress: input.deliveryAddress }, userPool));
     return orderRecord(row);
