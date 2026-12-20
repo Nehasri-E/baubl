@@ -112,9 +112,8 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => {
-                  signOut();
                   setMenu(false);
-                  router.push("/");
+                  void signOut();
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-semibold hover:bg-ink/10"
               >

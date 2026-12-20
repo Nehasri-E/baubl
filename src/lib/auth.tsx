@@ -61,13 +61,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDialog({ open: false });
   }, []);
 
-  const signOut = useCallback(() => {
-    if (awsMode) {
-      void cognitoSignOut().then(() => { useEditor.getState().reset(); setUser(null); }).catch(err => toast(err instanceof Error ? err.message : "Sign-out failed."));
-    } else {
+  const signOut = useCallback(async () => {
+    try {
+      if (awsMode) await cognitoSignOut();
+      else window.localStorage.removeItem(SESSION_KEY);
       useEditor.getState().reset();
-      window.localStorage.removeItem(SESSION_KEY);
-      setUser(null);
+      // A single navigation clears cached pages and avoids competing owner redirects.
+      window.location.replace("/");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Sign-out failed.");
     }
   }, []);
 
