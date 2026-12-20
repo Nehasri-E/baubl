@@ -39,9 +39,16 @@ Replace `amazonUrl` with exact `/dp/ASIN` links, and set `NEXT_PUBLIC_AMAZON_TAG
 The backend is defined in `amplify/` (Cognito auth with CUSTOMER and VENDOR groups, AppSync + DynamoDB
 models for Design, Vendor and Order, and an S3 bucket for portfolio photos).
 
+The backend toolchain is deliberately NOT in the root `package.json`: its bundled dependencies break
+`npm ci` (which Amplify Hosting runs). Install it only when you deploy the backend:
+
 ```bash
+npm install --no-save @aws-amplify/backend @aws-amplify/backend-cli aws-cdk-lib constructs
 npx ampx sandbox            # deploys a personal cloud sandbox, writes amplify_outputs.json
 ```
+
+`amplify.yml` is frontend-only. To also deploy the backend from the pipeline, add a `backend:` phase
+with `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID` and install the packages above first.
 
 The UI talks to the backend only through the `Repo` interface in `src/lib/repo/index.ts` and the
 `useAuth()` hook. To go live, add `src/lib/repo/amplify.ts` implementing `Repo` with
