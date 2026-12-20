@@ -10,7 +10,7 @@ import type { Vendor } from "@/lib/types";
 export function VendorShowcase() {
   const [vendors, setVendors] = useState<Vendor[] | null>(null);
   useEffect(() => {
-    void repo.listVendors().then(setVendors);
+    void repo.listVendors().then(setVendors).catch(() => setVendors([]));
   }, []);
 
   const items = (vendors ?? []).flatMap((v) => v.portfolio.map((p) => ({ vendor: v, item: p })));

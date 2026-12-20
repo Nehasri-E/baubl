@@ -51,6 +51,12 @@ export interface Design {
 
 export type Role = "CUSTOMER" | "VENDOR";
 
+export interface CustomerContact {
+  email: string;
+  phone: string;
+  address?: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -61,8 +67,10 @@ export interface User {
 export interface PortfolioItem {
   id: string;
   caption: string;
-  /** Uploaded photo (data URL locally, S3 URL on AWS). */
+  /** Uploaded photo in local demo mode. */
   imageUrl?: string;
+  /** Stable S3 object path; resolve a temporary URL when displaying it. */
+  storagePath?: string;
   /** Generated illustration used for seed/demo data. */
   art?: { seed: number; palette: string[] };
 }
@@ -94,6 +102,7 @@ export type OrderStatus =
   | "CANCELLED";
 
 export interface Order {
+  history?: import("./notifications").OrderEvent[];
   id: string;
   designId: string;
   designName: string;

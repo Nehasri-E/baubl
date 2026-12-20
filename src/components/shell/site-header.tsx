@@ -4,6 +4,7 @@ import { LogOut, User as UserIcon, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { NotificationBell } from "./notification-bell";
 import { useAuth } from "@/lib/auth";
 import { siteConfig } from "@/lib/config";
 import { saveWorkingDraft } from "@/lib/editor-actions";
@@ -49,20 +50,20 @@ export function SiteHeader() {
   }
 
   const link = cn(
-    "rounded-md px-2 py-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry",
+    "rounded-md px-1 min-[380px]:px-2 py-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-berry",
   );
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 flex h-16 items-center justify-between border-b-2 px-4 md:px-8",
+        "sticky top-0 z-40 flex h-16 items-center justify-between border-b-2 px-2 min-[380px]:px-4 md:px-8",
         dark ? "border-paper/15 bg-dusk text-paper" : "border-ink bg-frost text-ink",
       )}
     >
       <Link
         href="/"
         onClick={(e) => go(e, "/")}
-        className="flex items-center gap-2 font-display text-2xl tracking-tight"
+        className="flex items-center gap-1 min-[380px]:gap-2 font-display text-xl min-[380px]:text-2xl tracking-tight"
         aria-label={`${siteConfig.name} home`}
       >
         <span
@@ -80,6 +81,7 @@ export function SiteHeader() {
           Vendors
         </Link>
 
+        {ready && user && <NotificationBell key={user.id} user={user} onNavigate={go} />}
         <div ref={menuRef} className="relative">
           <button
             type="button"
@@ -112,9 +114,8 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => {
-                  signOut();
                   setMenu(false);
-                  router.push("/");
+                  void signOut();
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-semibold hover:bg-ink/10"
               >

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { decorTotal, inr } from "@/lib/catalog";
 import { dotsFromPlacements } from "@/lib/generate";
+import { addressError } from "@/lib/validation";
 import { repo } from "@/lib/repo";
 import { toast } from "@/lib/store/toast";
 import type { Design, Vendor } from "@/lib/types";
@@ -23,20 +24,34 @@ export function VendorDetailClient({ id }: { id: string }) {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [designId, setDesignId] = useState<string>(preselected ?? "");
   const [address, setAddress] = useState("");
+  const [savedAddress, setSavedAddress] = useState("");
+  const [addressTouched, setAddressTouched] = useState(false);
+  const problem = addressError(address);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    void repo.getVendor(id).then(setVendor);
+    void repo.getVendor(id).then(setVendor).catch(error => { setVendor(null); toast(error instanceof Error ? error.message : "Could not load vendor."); });
   }, [id]);
 
   useEffect(() => {
-    if (!user || user.role !== "CUSTOMER") return setDesigns([]);
+    let active = true;
+    setAddress("");
+    setAddressTouched(false);
+    setNote("");
+    setSavedAddress("");
+    setDesigns([]);
+    if (!user || user.role !== "CUSTOMER") return;
+    void repo.getContact(user.id).then(details => {
+      if (active) setSavedAddress(details?.address ?? "");
+    }).catch(() => { if (active) toast("Could not load your saved address. Enter it below."); });
     void repo.listDesigns(user.id).then((all) => {
+      if (!active) return;
       const finalised = all.filter((d) => d.status === "FINALISED");
       setDesigns(finalised);
       setDesignId((cur) => (finalised.some((d) => d.id === cur) ? cur : (finalised[0]?.id ?? "")));
-    });
+    }).catch(error => { if (active) toast(error instanceof Error ? error.message : "Could not load designs."); });
+    return () => { active = false; };
   }, [user]);
 
   if (vendor === undefined) {
@@ -60,7 +75,9 @@ export function VendorDetailClient({ id }: { id: string }) {
 
   async function sendRequest(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || !design || !vendor) return;
+    if (!user || !design || !vendor || sending) return;
+    setAddressTouched(true);
+    if (problem) return;
     setSending(true);
     try {
       const order = await repo.createOrder({
@@ -73,12 +90,12 @@ export function VendorDetailClient({ id }: { id: string }) {
         decorTotal: decor,
         makingCharge: vendor.makingCharge,
         customerNote: note.trim() || undefined,
-        deliveryAddress: address.trim() || undefined,
+        deliveryAddress: address.trim(),
       });
       toast(`Request sent to ${vendor.name}`);
       router.push(`/orders/${order.id}`);
-    } catch {
-      toast("Couldn't send the request. Try again.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn't send the request. Try again.");
       setSending(false);
     }
   }
@@ -179,18 +196,33 @@ export function VendorDetailClient({ id }: { id: string }) {
                 )}
 
                 <label className="block text-sm font-semibold">
-                  Delivery address
+                  Delivery address (required)
                   <textarea
+                    required
+                    maxLength={1000}
+                    onBlur={() => setAddressTouched(true)}
+                    onInvalid={() => setAddressTouched(true)}
+                    aria-invalid={addressTouched && !!problem}
+                    aria-describedby="address-help"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     rows={2}
                     className="sticker-flat mt-1 w-full p-2 text-sm font-normal"
                   />
                 </label>
+                {savedAddress && (
+                  <button type="button" className="text-sm font-semibold underline underline-offset-4 hover:text-berry"
+                    onClick={() => { setAddress(savedAddress); setAddressTouched(true); }}>
+                    Use saved address
+                  </button>
+                )}
+                <p id="address-help" role="status" className={addressTouched && problem ? "text-sm font-semibold text-berry" : "text-xs text-ink-soft"}>
+                  {addressTouched && problem ? problem : "Include your building, street and city. Use a fictional address for testing."}
+                </p>
                 <label className="block text-sm font-semibold">
                   Note to the vendor <span className="font-normal text-ink-soft">(optional)</span>
                   <textarea
-                    value={note}
+                    maxLength={1000} value={note}
                     onChange={(e) => setNote(e.target.value)}
                     rows={2}
                     placeholder="Tree height, delivery date, anything special"

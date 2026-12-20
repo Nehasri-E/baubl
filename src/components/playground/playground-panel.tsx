@@ -61,6 +61,8 @@ export function PlaygroundPanel() {
     try {
       await saveWorkingDraft(user);
       toast("Draft saved");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not save draft.");
     } finally {
       setBusy(false);
     }

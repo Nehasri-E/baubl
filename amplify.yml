@@ -6,7 +6,7 @@ frontend:
         - npm ci
     build:
       commands:
-        - npm run build
+        - NEXT_PUBLIC_BAUBL_BACKEND=aws npm run build
   artifacts:
     baseDirectory: .next
     files:

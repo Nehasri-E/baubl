@@ -6,6 +6,7 @@ import { repo } from "@/lib/repo";
 import { isActive } from "@/lib/orders";
 import { toast } from "@/lib/store/toast";
 import type { Design, Order, User } from "@/lib/types";
+import { ContactForm } from "./contact-form";
 import { DesignCard } from "./design-card";
 import { Section } from "./section";
 
@@ -20,7 +21,7 @@ export function CustomerProfile({ user }: { user: User }) {
   }, [user.id]);
 
   useEffect(() => {
-    void load();
+    void load().catch(error => { setDesigns([]); toast(error instanceof Error ? error.message : "Could not load profile."); });
   }, [load]);
 
   if (designs === null) return <p className="text-sm text-ink-soft">Loading…</p>;
@@ -31,13 +32,16 @@ export function CustomerProfile({ user }: { user: User }) {
   const history = orders.filter((o) => !isActive(o));
 
   async function remove(d: Design) {
-    await repo.deleteDesign(d.id);
-    toast(`Deleted “${d.name}”`);
-    void load();
+    try {
+      await repo.deleteDesign(d.id);
+      toast(`Deleted “${d.name}”`);
+      await load();
+    } catch { toast("Could not delete the draft. Refresh and try again."); }
   }
 
   return (
     <>
+      <ContactForm key={user.id} user={user} />
       <Section title="My designs" count={saved.length} empty="Finalised trees show up here. Open the playground to make one.">
         {saved.map((d) => <DesignCard key={d.id} design={d} />)}
       </Section>

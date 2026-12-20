@@ -51,7 +51,7 @@ export function PlaygroundClient() {
       setLoaded(true);
     }
 
-    void init();
+    void init().catch(error => { if (!cancelled) { toast(error instanceof Error ? error.message : "Could not load draft."); router.replace("/playground"); setLoaded(true); } });
     return () => {
       cancelled = true;
     };

@@ -9,14 +9,19 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { signOut as cognitoSignOut } from "aws-amplify/auth";
+import { awsMode } from "./aws-config";
+import { getAwsUser } from "./aws-auth";
+import { AwsAuthDialog } from "@/components/shell/aws-auth-dialog";
+import { toast } from "./store/toast";
+import { useEditor } from "./store/editor";
 import { SEED_USERS } from "./seed";
 import { uid } from "./ids";
 import type { Role, User } from "./types";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const SESSION_KEY = "baubl:session";
-const USERS_KEY = "baubl:users";
+import { SESSION_KEY, USERS_KEY, loadUsers } from "./demo-users";
 
 interface AuthContextValue {
   user: User | null;
@@ -35,35 +40,37 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-function loadUsers(): User[] {
-  try {
-    const extra = JSON.parse(window.localStorage.getItem(USERS_KEY) ?? "[]") as User[];
-    return [...SEED_USERS, ...extra];
-  } catch {
-    return SEED_USERS;
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; reason?: string }>({ open: false });
 
   useEffect(() => {
+    if (awsMode) {
+      void getAwsUser().then(setUser).catch(err => toast(err instanceof Error ? err.message : "AWS sign-in unavailable.")).finally(() => setReady(true));
+      return;
+    }
     const id = window.localStorage.getItem(SESSION_KEY);
     setUser(id ? (loadUsers().find((u) => u.id === id) ?? null) : null);
     setReady(true);
   }, []);
 
   const signIn = useCallback((u: User) => {
-    window.localStorage.setItem(SESSION_KEY, u.id);
+    if (!awsMode) window.localStorage.setItem(SESSION_KEY, u.id);
     setUser(u);
     setDialog({ open: false });
   }, []);
 
-  const signOut = useCallback(() => {
-    window.localStorage.removeItem(SESSION_KEY);
-    setUser(null);
+  const signOut = useCallback(async () => {
+    try {
+      if (awsMode) await cognitoSignOut();
+      else window.localStorage.removeItem(SESSION_KEY);
+      useEditor.getState().reset();
+      // A single navigation clears cached pages and avoids competing owner redirects.
+      window.location.replace("/");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Sign-out failed.");
+    }
   }, []);
 
   const openAuth = useCallback((reason?: string) => setDialog({ open: true, reason }), []);
@@ -76,12 +83,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      <AuthDialog
+      {awsMode ? <AwsAuthDialog open={dialog.open} reason={dialog.reason} onClose={() => setDialog({ open: false })} onSignIn={signIn} /> : <AuthDialog
         open={dialog.open}
         reason={dialog.reason}
         onClose={() => setDialog({ open: false })}
         onSignIn={signIn}
-      />
+      />}
     </AuthContext.Provider>
   );
 }
@@ -115,11 +122,12 @@ function AuthDialog({
   function create(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || trimmed.includes("@") || !/\p{L}/u.test(trimmed)) return toast("Use a name with letters, without an email address.");
+    if (loadUsers().some(u => u.name.toLowerCase() === trimmed.toLowerCase())) return toast("That profile already exists. Pick it above.");
     const u: User = {
       id: "u-" + uid().slice(0, 8),
       name: trimmed,
-      email: `${trimmed.toLowerCase().replace(/\s+/g, ".")}@example.com`,
+      email: `demo-${uid().slice(0, 8)}@example.com`,
       role,
     };
     const extra = JSON.parse(window.localStorage.getItem(USERS_KEY) ?? "[]") as User[];
@@ -148,12 +156,17 @@ function AuthDialog({
         <AccountGroup title="Vendors" users={vendors} onPick={onSignIn} />
 
         <form onSubmit={create} className="mt-5 border-t-2 border-ink/15 pt-4">
-          <p className="text-sm font-semibold">Or make a new account</p>
+          <p className="text-sm font-semibold">Or create a demo profile</p>
           <div className="mt-2 flex gap-2">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
+              placeholder="Display name"
+              maxLength={60}
+              required
+              pattern="[^@]+"
+              title="Enter a display name without an @ sign"
+              autoComplete="off"
               aria-label="Your name"
               className="sticker-flat h-10 min-w-0 flex-1 px-3 text-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-berry"
             />
@@ -177,10 +190,10 @@ function AuthDialog({
           </div>
           <div className="mt-3 flex items-center justify-between">
             <p className="text-xs text-ink-soft">
-              Demo sign-in. Cognito replaces this once the AWS backend is connected.
+              Local demo only. Use a nickname. No email or password needed.
             </p>
             <Button type="submit" variant="primary" disabled={!name.trim()}>
-              Create account
+              Create demo profile
             </Button>
           </div>
         </form>

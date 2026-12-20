@@ -28,18 +28,20 @@ export function OrderClient({ id }: { id: string }) {
   const [vendorNote, setVendorNote] = useState("");
 
   const load = useCallback(async () => {
+    if (!ready) return;
+    if (!user) { setOrder(null); setVendor(null); setDesign(null); return; }
     const o = await repo.getOrder(id);
-    setOrder(o);
     if (o) {
-      void repo.getDesign(o.designId).then(setDesign);
-      void repo.getVendor(o.vendorId).then(setVendor);
+      const [d, v] = await Promise.all([repo.getDesign(o.designId), repo.getVendor(o.vendorId)]);
+      setDesign(d); setVendor(v);
       setPrice(String(o.quote ?? suggestedQuote(o)));
       setVendorNote(o.vendorNote ?? "");
     }
-  }, [id]);
+    setOrder(o);
+  }, [id, ready, user]);
 
   useEffect(() => {
-    void load();
+    void load().catch(error => { setOrder(null); toast(error instanceof Error ? error.message : "Could not load order."); });
   }, [load]);
 
   if (!ready || order === undefined) {
@@ -65,16 +67,20 @@ export function OrderClient({ id }: { id: string }) {
   async function move(status: OrderStatus, patch: Partial<Order> = {}, message?: string) {
     setBusy(true);
     try {
-      await repo.updateOrder(order!.id, { status, ...patch });
+      await repo.updateOrder(order!.id, { status, ...patch, updatedAt: order!.updatedAt });
       if (message) toast(message);
       await load();
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not update order.");
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
   const quoteValue = Number(price);
-  const validQuote = Number.isFinite(quoteValue) && quoteValue > 0;
+  const validQuote = Number.isSafeInteger(quoteValue) && quoteValue > 0 && quoteValue <= 100000000;
   const finished = TERMINAL.includes(order.status);
 
   return (
@@ -103,8 +109,7 @@ export function OrderClient({ id }: { id: string }) {
           </div>
           <div className="p-3">
             <Link
-              href={`/view/${order.designId}`}
-              target={isVendor ? "_blank" : undefined}
+              href={`/view/${order.designId}?order=${encodeURIComponent(order.id)}`}
               className="text-sm font-semibold underline underline-offset-4 hover:text-berry"
             >
               Open in the 3D viewer
@@ -154,8 +159,7 @@ export function OrderClient({ id }: { id: string }) {
                       variant="primary"
                       disabled={busy}
                       onClick={async () => {
-                        await move("ACCEPTED");
-                        router.push(`/checkout/${order.id}`);
+                        if (await move("ACCEPTED")) router.push(`/checkout/${order.id}`);
                       }}
                     >
                       Accept and pay
@@ -170,7 +174,7 @@ export function OrderClient({ id }: { id: string }) {
                   <Link href={`/checkout/${order.id}`} className="mt-3 inline-block"><Button variant="primary">Go to payment</Button></Link>
                 </div>
               )}
-              {isCustomer && order.status === "PAID" && <p className="mt-2 text-sm text-ink-soft">Paid. Waiting for {order.vendorName} to start.</p>}
+              {isCustomer && order.status === "PAID" && <p className="mt-2 text-sm text-ink-soft">Demo payment recorded. Waiting for {order.vendorName} to start.</p>}
               {isCustomer && order.status === "IN_PROGRESS" && <p className="mt-2 text-sm text-ink-soft">{order.vendorName} is making your tree.</p>}
 
               {isVendor && (order.status === "REQUESTED" || order.status === "QUOTED") && (
@@ -186,7 +190,7 @@ export function OrderClient({ id }: { id: string }) {
                     Your price (₹)
                     <input
                       type="number"
-                      min={1}
+                      required min={1} max={100000000} step={1}
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
                       className="sticker-flat mt-1 h-10 w-full px-3 text-sm font-normal"
@@ -214,7 +218,7 @@ export function OrderClient({ id }: { id: string }) {
               {isVendor && order.status === "ACCEPTED" && <p className="mt-2 text-sm text-ink-soft">The customer accepted your quote. Waiting for payment.</p>}
               {isVendor && order.status === "PAID" && (
                 <div className="mt-2">
-                  <p className="text-sm text-ink-soft">Payment received. Start making the tree.</p>
+                  <p className="text-sm text-ink-soft">Demo payment recorded. Start making the tree.</p>
                   <Button variant="primary" className="mt-3" disabled={busy} onClick={() => move("IN_PROGRESS", {}, "Marked as in progress")}>Start making it</Button>
                 </div>
               )}

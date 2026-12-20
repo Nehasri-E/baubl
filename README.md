@@ -14,6 +14,32 @@ No setup needed: by default the app uses a **local-storage database** and **demo
 (`src/lib/repo/local.ts`, `src/lib/auth.tsx`). Sign in as a customer (Aarav, Meera) or a vendor
 (Pinecone & Co., Hearth & Holly, Frostline Studio, The Tinsel Shed) to try both sides of an order.
 
+### Testing without a cloud account
+
+Use one browser profile for the whole order. Choose Aarav Mehta, open Pinecone & Co.
+under Vendors, enter a fictional address and send a request. Switch profiles by signing out.
+Use Pinecone to quote, Aarav to accept and simulate payment, then Pinecone to start and deliver.
+Run `npm test` for automated checks.
+
+These are browser-local demo profiles. Anyone using that browser can select them.
+Never use real customer details. The address check tests basic format only.
+Shared demo links include a snapshot of the tree name and decorations. Recipients still
+need access to the same running site. Orders and profiles stay in the original browser.
+Use the cloud configuration below for real email verification and shared order data.
+
+### Order notifications
+
+Sign in and use the bell next to the account icon. Each participant sees a history
+of requests, quotes and status changes for their orders. Select an update to open
+the order, or use **Mark all read**. Read flags are local to each account and browser.
+Older orders initially show only their last known status.
+
+In demo mode switch between buyer and vendor in the same browser. AWS mode requires
+deploying the updated Order schema and both order resolvers. The active page checks
+for updates on sign-in, focus, opening the bell and every 30 seconds while visible.
+This uses Amplify Data reads. Test with two separate sessions after deployment.
+These notifications appear inside Baubl only. They do not trigger email, SMS or push.
+
 ## Pages
 
 | Route | What |
@@ -34,10 +60,28 @@ Order flow: REQUESTED -> vendor quotes -> QUOTED -> customer accepts -> ACCEPTED
 `src/lib/catalog.ts` holds the decor catalog. Links are Amazon.in search URLs so they never 404.
 Replace `amazonUrl` with exact `/dp/ASIN` links, and set `NEXT_PUBLIC_AMAZON_TAG` for an affiliate tag.
 
-## Deploying on AWS (Amplify Gen 2)
+## AWS mode (Amplify Gen 2)
 
-The backend is defined in `amplify/` (Cognito auth with CUSTOMER and VENDOR groups, AppSync + DynamoDB
-models for Design, Vendor and Order, and an S3 bucket for portfolio photos).
+The frontend still defaults to local demo mode. The AWS adapter is opt-in; it never silently
+falls back to local data when the cloud config fails. The frontend uses Cognito, Amplify Data
+(AppSync + DynamoDB), and S3. No independent server is required.
+
+### For the AWS deployment owner
+
+Use an AWS development profile with appropriate deployment permissions and budget controls.
+Do not share root credentials, access keys, or real customer details. Use a new sandbox for this
+branch: the schema changes split drafts from public designs and use Cognito sub for ownership.
+Existing cloud data needs a migration if there is any.
+
+```bash
+npm install
+npm test
+npx tsc --noEmit
+npx ampx sandbox --profile YOUR_AWS_PROFILE
+```
+
+Keep the sandbox process running until it creates `amplify_outputs.json`. Stop it when appropriate.
+In a second terminal, run with AWS data enabled:
 
 The backend toolchain is deliberately NOT in the root `package.json`: its bundled dependencies break
 `npm ci` (which Amplify Hosting runs). Install it only when you deploy the backend:
