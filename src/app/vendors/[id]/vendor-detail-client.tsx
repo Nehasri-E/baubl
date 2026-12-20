@@ -24,6 +24,7 @@ export function VendorDetailClient({ id }: { id: string }) {
   const [designs, setDesigns] = useState<Design[]>([]);
   const [designId, setDesignId] = useState<string>(preselected ?? "");
   const [address, setAddress] = useState("");
+  const [savedAddress, setSavedAddress] = useState("");
   const [addressTouched, setAddressTouched] = useState(false);
   const problem = addressError(address);
   const [note, setNote] = useState("");
@@ -34,12 +35,23 @@ export function VendorDetailClient({ id }: { id: string }) {
   }, [id]);
 
   useEffect(() => {
-    if (!user || user.role !== "CUSTOMER") return setDesigns([]);
+    let active = true;
+    setAddress("");
+    setAddressTouched(false);
+    setNote("");
+    setSavedAddress("");
+    setDesigns([]);
+    if (!user || user.role !== "CUSTOMER") return;
+    void repo.getContact(user.id).then(details => {
+      if (active) setSavedAddress(details?.address ?? "");
+    }).catch(() => { if (active) toast("Could not load your saved address. Enter it below."); });
     void repo.listDesigns(user.id).then((all) => {
+      if (!active) return;
       const finalised = all.filter((d) => d.status === "FINALISED");
       setDesigns(finalised);
       setDesignId((cur) => (finalised.some((d) => d.id === cur) ? cur : (finalised[0]?.id ?? "")));
-    }).catch(error => { setDesigns([]); toast(error instanceof Error ? error.message : "Could not load designs."); });
+    }).catch(error => { if (active) toast(error instanceof Error ? error.message : "Could not load designs."); });
+    return () => { active = false; };
   }, [user]);
 
   if (vendor === undefined) {
@@ -198,6 +210,12 @@ export function VendorDetailClient({ id }: { id: string }) {
                     className="sticker-flat mt-1 w-full p-2 text-sm font-normal"
                   />
                 </label>
+                {savedAddress && (
+                  <button type="button" className="text-sm font-semibold underline underline-offset-4 hover:text-berry"
+                    onClick={() => { setAddress(savedAddress); setAddressTouched(true); }}>
+                    Use saved address
+                  </button>
+                )}
                 <p id="address-help" role="status" className={addressTouched && problem ? "text-sm font-semibold text-berry" : "text-xs text-ink-soft"}>
                   {addressTouched && problem ? problem : "Include your building, street and city. Use a fictional address for testing."}
                 </p>

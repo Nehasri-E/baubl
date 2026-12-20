@@ -2,6 +2,7 @@ import { generateClient } from "aws-amplify/data";
 import { fetchAuthSession } from "aws-amplify/auth";
 import type { Schema } from "../../../amplify/data/resource";
 import { configureAws } from "../aws-config";
+import { checkContact, publicName } from "../contact";
 import { addressError } from "../validation";
 import { uid } from "../ids";
 import type { Design, Order, Vendor, Placement, PortfolioItem } from "../types";
@@ -71,6 +72,23 @@ const newest = <T extends { updatedAt: string }>(a: T, b: T) => b.updatedAt.loca
 const userPool = { authMode: "userPool" as const };
 
 export const amplifyRepo: Repo = {
+  async getContact(userId) {
+    await requireOwner(userId);
+    const c = await client();
+    const row = checked(await c.models.CustomerContact.get({ ownerId: userId }, userPool));
+    return row ? { email: row.email, phone: row.phone, address: row.address ?? "" } : null;
+  },
+  async saveContact(userId, input) {
+    const details = checkContact(input);
+    const existing = await this.getContact(userId);
+    const c = await client();
+    const fields = { ownerId: userId, ...details, address: details.address || null };
+    const model = c.models.CustomerContact;
+    if (existing) required(await model.update(fields, userPool));
+    else required(await model.create(fields, userPool));
+    return details;
+  },
+
   async listDesigns(ownerId) {
     await requireOwner(ownerId);
     const c = await client();
@@ -102,7 +120,7 @@ export const amplifyRepo: Repo = {
     if (existing?.status === "FINALISED") throw new Error("Finalised designs can't be edited.");
     const name = input.name.trim();
     if (!name || name.length > 100 || !input.placements.length || input.placements.length > 1000) throw new Error("Invalid tree name or decoration count.");
-    const fields = { id, name, ownerName: input.ownerName, placements: JSON.stringify(input.placements) };
+    const fields = { id, name, ownerName: publicName(input.ownerName), placements: JSON.stringify(input.placements) };
     if (input.status === "DRAFT") {
       const row = existing ? required(await c.models.Draft.update(fields, userPool)) : required(await c.models.Draft.create(fields, userPool));
       return designRecord(row, "DRAFT");

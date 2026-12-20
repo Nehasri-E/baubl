@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { publicName } from "@/lib/contact";
 import { useEffect, useState } from "react";
 import { TreeCanvasLazy } from "@/components/playground/tree-canvas-lazy";
 import { Button } from "@/components/ui/button";
@@ -14,6 +17,15 @@ import type { Design } from "@/lib/types";
 /** Read-only viewer: opened from a shared link, or by a vendor previewing an order. No tools. */
 export function ViewClient({ id }: { id: string }) {
   const { user, ready, openAuth } = useAuth();
+  const orderId = useSearchParams().get("order");
+  const fromOrder = !!user && orderId && /^[A-Za-z0-9_-]+$/.test(orderId);
+  const back = (
+    <Link href={fromOrder ? `/orders/${orderId}` : user ? "/profile" : "/"} replace
+      className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline">
+      <ArrowLeft aria-hidden className="size-4" />
+      {fromOrder ? "Back to order" : user ? "Back to profile" : "Back to home"}
+    </Link>
+  );
   const [design, setDesign] = useState<Design | null | undefined>(undefined);
 
   useEffect(() => {
@@ -40,6 +52,7 @@ export function ViewClient({ id }: { id: string }) {
     return (
       <div className="night grid h-[calc(100dvh-4rem)] place-items-center px-6 text-center">
         <div>
+          {back}
           <h1 className="text-3xl">We can&apos;t find that tree</h1>
           <p className="mt-2 text-sm text-paper/70">The link may be wrong, or the tree was deleted.</p>
           <Link href="/playground" className="mt-5 inline-block">
@@ -55,8 +68,9 @@ export function ViewClient({ id }: { id: string }) {
       <TreeCanvasLazy placements={design.placements} autoRotate />
 
       <div className="sticker absolute left-3 top-3 z-10 max-w-[calc(100%-1.5rem)] px-4 py-3 text-ink md:left-5 md:top-5">
+        {back}
         <h1 className="truncate text-2xl">{design.name}</h1>
-        <p className="text-sm text-ink-soft">{design.ownerName ? "by " + design.ownerName : "Shared tree"}</p>
+        <p className="text-sm text-ink-soft">{design.ownerName ? "by " + publicName(design.ownerName) : "Shared tree"}</p>
       </div>
 
       {ready && !user && (

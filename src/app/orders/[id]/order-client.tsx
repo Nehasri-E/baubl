@@ -109,8 +109,7 @@ export function OrderClient({ id }: { id: string }) {
           </div>
           <div className="p-3">
             <Link
-              href={`/view/${order.designId}`}
-              target={isVendor ? "_blank" : undefined}
+              href={`/view/${order.designId}?order=${encodeURIComponent(order.id)}`}
               className="text-sm font-semibold underline underline-offset-4 hover:text-berry"
             >
               Open in the 3D viewer

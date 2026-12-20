@@ -80,3 +80,37 @@ test("shared snapshots contain only the public tree and reject malformed links",
   assert.equal(readTreeFragment('#tree=["abc",[["bad",0,0,0,1,1]]]'),null);
   assert.throws(() => treeFragment({...design,status:"DRAFT"}));
 });
+
+test("customer contact details require email and phone, but address is optional", async () => {
+  const id = input.customerId;
+  const contact = { email: " test@example.com ", phone: "+91 98765 43210" };
+  for (const patch of [{email:""}, {email:"invalid"}, {phone:""}, {phone:"12345"},
+      {phone:"abc1234567890"}, {address:"bad"}]) {
+    await assert.rejects(repo.saveContact(id, {...contact, ...patch}));
+  }
+  assert.equal(await repo.getContact(id), null);
+  await repo.saveContact(id, contact);
+  assert.deepEqual(await repo.getContact(id), {email:"test@example.com", phone:contact.phone, address:""});
+  await repo.saveContact(id, {...contact, address:"42 Test Road, Town"});
+  await assert.rejects(repo.createOrder({...input, deliveryAddress:""}));
+  const order = await repo.createOrder(input);
+  assert.equal(order.deliveryAddress, input.deliveryAddress.trim());
+  assert.equal((await repo.getContact(id)).address,"42 Test Road, Town");
+  assert.ok(!JSON.stringify(order).includes(contact.phone));
+  signIn("meera");
+  assert.equal(await repo.getContact("u-meera"), null);
+  await assert.rejects(repo.getContact(id));
+  await assert.rejects(repo.saveContact(id, contact));
+  signIn("pinecone");
+  await assert.rejects(repo.getContact(id));
+  await assert.rejects(repo.saveContact("u-pinecone", contact));
+  signIn("aarav");
+  await repo.saveContact(id,{...contact, address:"   "});
+  assert.equal((await repo.getContact(id)).address, "");
+});
+
+test("old email display names stay out of public bylines", async () => {
+  const { publicName } = await import("../src/lib/contact.ts");
+  assert.equal(publicName("person@example.com"), "Baubl designer");
+  assert.equal(publicName("Test Person"), "Test Person");
+});

@@ -5,6 +5,14 @@ import { a, defineData, type ClientSchema } from "@aws-amplify/backend";
  * Cognito sub is used consistently as the stable owner identity.
  */
 export const schema = a.schema({
+  CustomerContact: a.model({
+    ownerId: a.string().required(),
+    email: a.email().required(),
+    phone: a.string().required(),
+    address: a.string(),
+  }).identifier(["ownerId"])
+    .authorization(allow => [allow.ownerDefinedIn("ownerId").identityClaim("sub")]),
+
   Draft: a.model({
     name: a.string().required(),
     ownerName: a.string().required(),

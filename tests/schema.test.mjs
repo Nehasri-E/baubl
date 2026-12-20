@@ -12,3 +12,14 @@ test("schema compiles and grants only order read permissions to participants", (
   assert.match(graphql, /advanceOrder\(/);
   assert.ok(jsFunctions);
 });
+
+test("customer contact data is owner-only and separate from shared trees", () => {
+  const { schema: graphql } = schema.transform();
+  const contact = graphql.match(/type CustomerContact @model[\s\S]*?\n}/)[0];
+  assert.match(contact,/allow: owner, ownerField: "ownerId", identityClaim: "sub"/);
+  assert.doesNotMatch(contact,/allow: (public|private|groups)/);
+  assert.match(contact,/email: AWSEmail!/);
+  assert.match(contact,/phone: String!/);
+  assert.doesNotMatch(contact,/address: String!/);
+  assert.doesNotMatch(graphql.match(/type Design @model[\s\S]*?\n}/)[0],/email:|phone:|address:/);
+});

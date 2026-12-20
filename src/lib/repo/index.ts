@@ -1,4 +1,4 @@
-import type { Design, DesignStatus, Order, Placement, Vendor } from "../types";
+import type { CustomerContact, Design, DesignStatus, Order, Placement, Vendor } from "../types";
 import { localRepo } from "./local";
 import { amplifyRepo } from "./amplify";
 import { awsMode } from "../aws-config";
@@ -30,6 +30,9 @@ export type CreateOrderInput = Pick<
  * runs with zero setup; an Amplify (AppSync/DynamoDB) implementation can be dropped in here.
  */
 export interface Repo {
+  getContact(userId: string): Promise<CustomerContact | null>;
+  saveContact(userId: string, input: CustomerContact): Promise<CustomerContact>;
+
   listDesigns(ownerId: string): Promise<Design[]>;
   getDesign(id: string): Promise<Design | null>;
   saveDesign(input: SaveDesignInput): Promise<Design>;

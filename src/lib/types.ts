@@ -51,6 +51,12 @@ export interface Design {
 
 export type Role = "CUSTOMER" | "VENDOR";
 
+export interface CustomerContact {
+  email: string;
+  phone: string;
+  address?: string;
+}
+
 export interface User {
   id: string;
   name: string;

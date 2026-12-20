@@ -1,4 +1,5 @@
-import type { Design, Order, Vendor } from "../types";
+import { checkContact, publicName } from "../contact";
+import type { CustomerContact, Design, Order, Vendor } from "../types";
 import type { CreateOrderInput, Repo, SaveDesignInput } from "./index";
 import { SEED_VENDORS } from "../seed";
 import { generatePlacements } from "../generate";
@@ -24,6 +25,7 @@ function participant(db: DB, order: Order) {
 const KEY = "baubl:db:v1";
 
 interface DB {
+  contacts?: Record<string, CustomerContact>;
   designs: Design[];
   vendors: Vendor[];
   orders: Order[];
@@ -70,6 +72,19 @@ export function resetLocalDb() {
 const byNewest = <T extends { updatedAt: string }>(a: T, b: T) => b.updatedAt.localeCompare(a.updatedAt);
 
 export const localRepo: Repo = {
+  async getContact(userId) {
+    if (owner(userId).role !== "CUSTOMER") throw new Error("Use a customer profile.");
+    return read().contacts?.[userId] ?? null;
+  },
+  async saveContact(userId, input) {
+    if (owner(userId).role !== "CUSTOMER") throw new Error("Use a customer profile.");
+    const details = checkContact(input);
+    const db = read();
+    db.contacts = { ...db.contacts, [userId]: details };
+    write(db);
+    return details;
+  },
+
   async listDesigns(ownerId) {
     owner(ownerId);
     return read().designs.filter((d) => d.ownerId === ownerId).sort(byNewest);
@@ -91,7 +106,7 @@ export const localRepo: Repo = {
     const design: Design = {
       id: existing?.id ?? input.id ?? uid(),
       ownerId: input.ownerId,
-      ownerName: user.name,
+      ownerName: publicName(user.name),
       name: input.name,
       status: input.status,
       placements: input.placements,
@@ -174,7 +189,7 @@ export const localRepo: Repo = {
     if ((input.customerNote?.length ?? 0) > 1000) throw new Error("Shorten the note.");
     const order: Order = {
       id: uid(), status: "REQUESTED", createdAt: t, updatedAt: t,
-      customerId: customer.id, customerName: customer.name, designId: design.id, designName: design.name,
+      customerId: customer.id, customerName: publicName(customer.name), designId: design.id, designName: design.name,
       vendorId: vendor.id, vendorName: vendor.name, makingCharge: vendor.makingCharge,
       decorTotal: decorTotal(design.placements), deliveryAddress: input.deliveryAddress.trim(), customerNote: input.customerNote,
     };

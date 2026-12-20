@@ -6,6 +6,7 @@ import { repo } from "@/lib/repo";
 import { isActive } from "@/lib/orders";
 import { toast } from "@/lib/store/toast";
 import type { Design, Order, User } from "@/lib/types";
+import { ContactForm } from "./contact-form";
 import { DesignCard } from "./design-card";
 import { Section } from "./section";
 
@@ -40,6 +41,7 @@ export function CustomerProfile({ user }: { user: User }) {
 
   return (
     <>
+      <ContactForm key={user.id} user={user} />
       <Section title="My designs" count={saved.length} empty="Finalised trees show up here. Open the playground to make one.">
         {saved.map((d) => <DesignCard key={d.id} design={d} />)}
       </Section>
