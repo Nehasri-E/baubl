@@ -114,3 +114,36 @@ test("old email display names stay out of public bylines", async () => {
   assert.equal(publicName("person@example.com"), "Baubl designer");
   assert.equal(publicName("Test Person"), "Test Person");
 });
+
+test("both participants see event history including revised quotes and cancellations", async () => {
+  const notices = id => repo.listNotifications({id:"u-"+id});
+  const order = await repo.createOrder(input);
+  assert.equal((await notices("aarav"))[0].title, "Request sent");
+  signIn("pinecone");
+  assert.equal((await notices("pinecone"))[0].title, "New order request");
+  const first = await move(order, "QUOTED", {quote: 1800});
+  const second = await move(first, "QUOTED", {quote: 2400});
+  await assert.rejects(move(first, "QUOTED", {quote: 2600}));
+  signIn("aarav");
+  await move(second, "CANCELLED");
+  const items = await notices("aarav");
+  assert.equal(items.length, 4);
+  assert.equal(new Set(items.map(i => i.id)).size, 4);
+  assert.match(items[1].title, /Quote revised.*2,400/);
+  assert.match(items[2].title, /Quote received.*1,800/);
+  assert.ok(!JSON.stringify(items).includes("Sample Lane"));
+  signIn("pinecone");
+  assert.equal((await notices("pinecone"))[0].title,"Customer cancelled the order");
+  signIn("meera");
+  assert.deepEqual(await notices("meera"), []);
+  await assert.rejects(notices("aarav"));
+  signIn("hearth");
+  assert.deepEqual(await notices("hearth"), []);
+});
+
+test("orders from before notification tracking show their current status", async () => {
+  const { orderNotices } = await import("../src/lib/notifications.ts");
+  const order = await repo.createOrder(input);
+  delete order.history;
+  assert.equal(orderNotices([order], "VENDOR")[0].title,"New order request");
+});

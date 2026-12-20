@@ -27,6 +27,19 @@ Shared demo links include a snapshot of the tree name and decorations. Recipient
 need access to the same running site. Orders and profiles stay in the original browser.
 Use the cloud configuration below for real email verification and shared order data.
 
+### Order notifications
+
+Sign in and use the bell next to the account icon. Each participant sees a history
+of requests, quotes and status changes for their orders. Select an update to open
+the order, or use **Mark all read**. Read flags are local to each account and browser.
+Older orders initially show only their last known status.
+
+In demo mode switch between buyer and vendor in the same browser. AWS mode requires
+deploying the updated Order schema and both order resolvers. The active page checks
+for updates on sign-in, focus, opening the bell and every 30 seconds while visible.
+This uses Amplify Data reads. Test with two separate sessions after deployment.
+These notifications appear inside Baubl only. They do not trigger email, SMS or push.
+
 ## Pages
 
 | Route | What |

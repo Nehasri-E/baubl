@@ -22,6 +22,7 @@ export function request(ctx) {
     attributeValues: util.dynamodb.toMapValues({
       designId: design.id, designName: design.name, customerName: design.ownerName,
       customerOwner: ctx.identity.sub, vendorId: vendor.id, vendorName: vendor.name, vendorOwner: vendor.owner,
+      history: [JSON.stringify({ at: now, status: "REQUESTED" })],
       status: "REQUESTED", decorTotal, makingCharge: vendor.makingCharge,
       customerNote, deliveryAddress, createdAt: now, updatedAt: now, __typename: "Order",
     }),

@@ -4,6 +4,7 @@ import type { Schema } from "../../../amplify/data/resource";
 import { configureAws } from "../aws-config";
 import { checkContact, publicName } from "../contact";
 import { addressError } from "../validation";
+import { orderNotices, parseEvents } from "../notifications";
 import { uid } from "../ids";
 import type { Design, Order, Vendor, Placement, PortfolioItem } from "../types";
 import type { Repo } from "./index";
@@ -175,6 +176,21 @@ export const amplifyRepo: Repo = {
     if (!Number.isSafeInteger(vendor.makingCharge) || vendor.makingCharge < 0 || !Number.isSafeInteger(vendor.turnaroundDays) || vendor.turnaroundDays < 1) throw new Error("Invalid vendor charges or turnaround.");
     const { ownerId: _owner, portfolio, ...fields } = vendor;
     return vendorRecord(required(await c.models.Vendor.update({ ...fields, id: vendor.id, portfolio: JSON.stringify(portfolio) }, userPool)));
+  },
+  async listNotifications(user) {
+    await requireOwner(user.id);
+    const c = await client();
+    const filter = user.role === "CUSTOMER" ? { customerOwner: { eq: user.id } } : { vendorOwner: { eq: user.id } };
+    // Never fetch addresses or order notes for the bell.
+    const rows = await allPages<Pick<Schema["Order"]["type"], "id" | "designName" | "vendorName" | "customerName" | "status" | "updatedAt" | "quote" | "history">>(
+      nextToken => c.models.Order.list({
+        filter, nextToken, ...userPool,
+        selectionSet: ["id", "designName", "vendorName", "customerName", "status", "updatedAt", "quote", "history"],
+      })
+    );
+    return orderNotices(rows.flatMap(row => row.status ? [{
+      ...row, status: row.status, quote: row.quote ?? undefined, history: parseEvents(row.history),
+    }] : []), user.role);
   },
   async listOrdersForCustomer(customerId) {
     await requireOwner(customerId);

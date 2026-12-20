@@ -5,6 +5,7 @@ import { SEED_VENDORS } from "../seed";
 import { generatePlacements } from "../generate";
 import { nowIso, uid } from "../ids";
 
+import { eventsFor, orderNotices } from "../notifications";
 import { demoUser } from "../demo-users";
 import { decorTotal } from "../catalog";
 import { addressError, vendorError } from "../validation";
@@ -161,6 +162,12 @@ export const localRepo: Repo = {
     return vendor;
   },
 
+  async listNotifications(user) {
+    const account = owner(user.id);
+    if (account.role === "CUSTOMER") return orderNotices(await this.listOrdersForCustomer(user.id), account.role);
+    const vendor = await this.getVendorByOwner(user.id);
+    return vendor ? orderNotices(await this.listOrdersForVendor(vendor.id), account.role) : [];
+  },
   async listOrdersForCustomer(customerId) {
     owner(customerId);
     return read().orders.filter((o) => o.customerId === customerId).sort(byNewest);
@@ -188,6 +195,7 @@ export const localRepo: Repo = {
     if (problem) throw new Error(problem);
     if ((input.customerNote?.length ?? 0) > 1000) throw new Error("Shorten the note.");
     const order: Order = {
+      history: [{ at: t, status: "REQUESTED" }],
       id: uid(), status: "REQUESTED", createdAt: t, updatedAt: t,
       customerId: customer.id, customerName: publicName(customer.name), designId: design.id, designName: design.name,
       vendorId: vendor.id, vendorName: vendor.name, makingCharge: vendor.makingCharge,
@@ -223,6 +231,7 @@ export const localRepo: Repo = {
       next.vendorNote = patch.vendorNote;
     }
     if (status === "PAID") next.paidAt = updatedAt;
+    next.history = [...eventsFor(old), { at: updatedAt, status, quote: status === "QUOTED" ? next.quote : undefined }];
     db.orders[i] = next;
     write(db);
     return db.orders[i];

@@ -102,6 +102,7 @@ export type OrderStatus =
   | "CANCELLED";
 
 export interface Order {
+  history?: import("./notifications").OrderEvent[];
   id: string;
   designId: string;
   designName: string;

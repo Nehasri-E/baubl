@@ -71,6 +71,7 @@ export const schema = a.schema({
     vendorNote: a.string(),
     deliveryAddress: a.string(),
     paidAt: a.datetime(),
+    history: a.string().array(),
     customerOwner: a.string().required(),
     vendorOwner: a.string().required(),
   }).authorization(allow => [

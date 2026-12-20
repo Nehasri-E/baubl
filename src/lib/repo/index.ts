@@ -1,4 +1,5 @@
-import type { CustomerContact, Design, DesignStatus, Order, Placement, Vendor } from "../types";
+import { orderChanged, type OrderNotice } from "../notifications";
+import type { User, CustomerContact, Design, DesignStatus, Order, Placement, Vendor } from "../types";
 import { localRepo } from "./local";
 import { amplifyRepo } from "./amplify";
 import { awsMode } from "../aws-config";
@@ -45,6 +46,7 @@ export interface Repo {
   getVendorByOwner(ownerId: string): Promise<Vendor | null>;
   saveVendor(vendor: Omit<Vendor, "id"> & { id?: string }): Promise<Vendor>;
 
+  listNotifications(user: User): Promise<OrderNotice[]>;
   listOrdersForCustomer(customerId: string): Promise<Order[]>;
   listOrdersForVendor(vendorId: string): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
@@ -52,4 +54,13 @@ export interface Repo {
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;
 }
 
-export const repo: Repo = awsMode ? amplifyRepo : localRepo;
+const backend = awsMode ? amplifyRepo : localRepo;
+function notify(order: Order) {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(orderChanged));
+  return order;
+}
+export const repo: Repo = {
+  ...backend,
+  async createOrder(input) { return notify(await backend.createOrder(input)); },
+  async updateOrder(id, patch) { return notify(await backend.updateOrder(id, patch)); },
+};

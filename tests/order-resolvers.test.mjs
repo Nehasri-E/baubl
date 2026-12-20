@@ -80,3 +80,16 @@ test("cloud order request rejects missing or blank address", async () => {
     }}), /delivery address/);
   }
 });
+
+test("AppSync appends a notification with each conditional transition", async () => {
+  const { parseEvents } = await import("../src/lib/notifications.ts");
+  const r = advance.request({args: {...args,status:"QUOTED",quote:4200}, identity:vendor});
+  assert.match(r.update.expression, /list_append\(if_not_exists\(#history/);
+  assert.equal(r.update.expressionNames["#history"],"history");
+  assert.deepEqual(parseEvents(r.update.expressionValues[":change"]),
+    [{at:util.time.nowISO8601(),status:"QUOTED",quote:4200}]);
+  const create = await resolver("create-order");
+  const order = create.request({identity:customer,args:{deliveryAddress:"42 Test Lane, City"},
+    stash:{design:{placements:[{decorId:"star-gold"}]},vendor:{}}});
+  assert.deepEqual(parseEvents(order.attributeValues.history),[{at:util.time.nowISO8601(),status:"REQUESTED"}]);
+});

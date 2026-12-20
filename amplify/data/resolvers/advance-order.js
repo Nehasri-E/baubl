@@ -32,6 +32,11 @@ export function request(ctx) {
   }
   // Simulation only. No actual payment request is made or verified.
   if (status === "PAID") expression += ", paidAt = :now";
+  // Append atomically. A failed version or role check must not create a notification.
+  const event = status === "QUOTED" ? { at: now, status, quote } : { at: now, status };
+  updates[":change"] = [JSON.stringify(event)];
+  updates[":empty"] = [];
+  expression += ", #history = list_append(if_not_exists(#history, :empty), :change)";
   const conditions = { ":actor": sub, ":version": expectedUpdatedAt };
   const states = [];
   for (const state of allowed) {
@@ -41,7 +46,7 @@ export function request(ctx) {
   }
   return {
     operation: "UpdateItem", key: util.dynamodb.toMapValues({ id }),
-    update: { expression, expressionNames: { "#status": "status" }, expressionValues: util.dynamodb.toMapValues(updates) },
+    update: { expression, expressionNames: { "#status": "status", "#history": "history" }, expressionValues: util.dynamodb.toMapValues(updates) },
     condition: {
       expression: "#actor = :actor AND updatedAt = :version AND #status IN (" + states.join(", ") + ")",
       expressionNames: { "#actor": vendor ? "vendorOwner" : "customerOwner", "#status": "status" },
