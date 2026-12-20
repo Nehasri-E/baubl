@@ -88,6 +88,8 @@ export interface Vendor {
   /** Turnaround in days. */
   turnaroundDays: number;
   portfolio: PortfolioItem[];
+  /** Display only. Keep unreadable cloud portfolios untouched. */
+  portfolioUnavailable?: boolean;
 }
 
 export type OrderStatus =

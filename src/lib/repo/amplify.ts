@@ -6,7 +6,8 @@ import { checkContact, publicName } from "../contact";
 import { addressError } from "../validation";
 import { orderNotices, parseEvents } from "../notifications";
 import { uid } from "../ids";
-import type { Design, Order, Vendor, Placement, PortfolioItem } from "../types";
+import { portfolioUpdate, readPortfolio } from "../vendor-portfolio";
+import type { Design, Order, Vendor, Placement } from "../types";
 import type { Repo } from "./index";
 
 type Result<T> = { data?: T | null; errors?: readonly { message: string }[] };
@@ -58,7 +59,7 @@ function designRecord(row: CloudDesign, status: Design["status"]): Design {
 function vendorRecord(row: Schema["Vendor"]["type"]): Vendor {
   return { id: row.id, ownerId: row.owner ?? "", name: row.name, tagline: row.tagline ?? "", city: row.city ?? "",
     email: row.email ?? "", phone: row.phone ?? "", makingCharge: row.makingCharge,
-    turnaroundDays: row.turnaroundDays, portfolio: row.portfolio ? jsonArray<PortfolioItem>(row.portfolio) : [] };
+    turnaroundDays: row.turnaroundDays, ...readPortfolio(row.portfolio) };
 }
 function orderRecord(row: Schema["Order"]["type"]): Order {
   if (!row.status) throw new Error("Order has no status.");
@@ -174,8 +175,8 @@ export const amplifyRepo: Repo = {
     }
     if (vendor.id !== vendor.ownerId) throw new Error("Invalid vendor identity.");
     if (!Number.isSafeInteger(vendor.makingCharge) || vendor.makingCharge < 0 || !Number.isSafeInteger(vendor.turnaroundDays) || vendor.turnaroundDays < 1) throw new Error("Invalid vendor charges or turnaround.");
-    const { ownerId: _owner, portfolio, ...fields } = vendor;
-    return vendorRecord(required(await c.models.Vendor.update({ ...fields, id: vendor.id, portfolio: JSON.stringify(portfolio) }, userPool)));
+    const { ownerId: _owner, portfolio, portfolioUnavailable, ...fields } = vendor;
+    return vendorRecord(required(await c.models.Vendor.update({ ...fields, id: vendor.id, ...portfolioUpdate({ portfolio, portfolioUnavailable }) }, userPool)));
   },
   async listNotifications(user) {
     await requireOwner(user.id);

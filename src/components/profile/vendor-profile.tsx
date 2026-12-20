@@ -2,7 +2,7 @@
 
 import { ImagePlus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OrderCard } from "@/components/orders/order-card";
 import { PortfolioImage } from "@/components/vendors/portfolio-image";
 import { Button } from "@/components/ui/button";
@@ -20,32 +20,43 @@ export function VendorProfile({ user }: { user: User }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
-    let v = await repo.getVendorByOwner(user.id);
-    // New vendor accounts get an empty portfolio page they can fill in.
-    if (!v) {
-      v = await repo.saveVendor({
-        ownerId: user.id,
-        name: user.name,
-        tagline: "",
-        city: "",
-        email: user.email,
-        phone: "",
-        makingCharge: 1000,
-        turnaroundDays: 5,
-        portfolio: [],
-      });
-    }
-    setVendor(v);
-    setOrders(await repo.listOrdersForVendor(v.id));
-  }, [user]);
+  const [attempt, setAttempt] = useState(0);
+  const [orderState, setOrderState] = useState<"loading" | "ready" | "error">("loading");
+  const [orderAttempt, setOrderAttempt] = useState(0);
 
   useEffect(() => {
-    void load().catch(error => { setVendor(null); toast(error instanceof Error ? error.message : "Could not load vendor."); });
-  }, [load]);
+    let active = true;
+    async function loadProfile() {
+      const existing = await repo.getVendorByOwner(user.id);
+      if (!active) return;
+      const profile = existing ?? await repo.saveVendor({
+        ownerId: user.id, name: user.name, email: user.email,
+        tagline: "", city: "", phone: "", makingCharge: 1000, turnaroundDays: 5, portfolio: [],
+      });
+      if (active) setVendor(profile);
+    }
+    void loadProfile().catch(() => { if (active) setVendor(null); });
+    return () => { active = false; };
+  }, [user, attempt]);
 
-  if (vendor === undefined) return <p className="text-sm text-ink-soft">Loading…</p>;
-  if (vendor === null) return null;
+  // Orders can fail independently. Never clear a loaded profile on an order error.
+  const vendorId = vendor?.id;
+  useEffect(() => {
+    if (!vendorId) return;
+    let active = true;
+    void repo.listOrdersForVendor(vendorId).then(rows => {
+      if (active) { setOrders(rows); setOrderState("ready"); }
+    }).catch(() => { if (active) setOrderState("error"); });
+    return () => { active = false; };
+  }, [vendorId, orderAttempt]);
+
+  if (vendor === undefined) return <p role="status">Loading your business details…</p>;
+  if (vendor === null) return (
+    <div role="alert">
+      <p>We couldn’t load your vendor profile.</p>
+      <Button className="mt-3" onClick={() => { setVendor(undefined); setAttempt(n => n + 1); }}>Try again</Button>
+    </div>
+  );
 
   const requests = orders.filter((o) => o.status === "REQUESTED" || o.status === "QUOTED");
   const current = orders.filter((o) => isActive(o) && o.status !== "REQUESTED" && o.status !== "QUOTED");
@@ -77,10 +88,12 @@ export function VendorProfile({ user }: { user: User }) {
       <Section
         title="My portfolio"
         count={vendor.portfolio.length}
-        empty="Add photos of trees you've made. Customers see these on your vendor page."
+        empty={vendor.portfolioUnavailable
+          ? "We can’t read your photos right now. Photo editing is paused to protect your portfolio."
+          : "Add photos of trees you've made. Customers see these on your vendor page."}
         action={
           <>
-            <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()}>
+            <Button variant="secondary" size="sm" disabled={vendor.portfolioUnavailable} onClick={() => fileRef.current?.click()}>
               <ImagePlus className="size-4" aria-hidden /> Add photos
             </Button>
             <input
@@ -88,6 +101,7 @@ export function VendorProfile({ user }: { user: User }) {
               type="file"
               accept="image/*"
               multiple
+              disabled={vendor.portfolioUnavailable}
               className="sr-only"
               aria-label="Add portfolio photos"
               onChange={(e) => void addPhotos(e.target.files)}
@@ -145,15 +159,28 @@ export function VendorProfile({ user }: { user: User }) {
         </div>
       </section>
 
-      <Section title="Order requests" count={requests.length} empty="New requests from customers show up here for you to quote.">
-        {requests.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
-      </Section>
-      <Section title="Current orders" count={current.length} empty="Paid orders you're working on appear here.">
-        {current.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
-      </Section>
-      <Section title="Order history" count={history.length} empty="Delivered and closed orders land here.">
-        {history.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
-      </Section>
+      {orderState === "loading" ? (
+        <p role="status" className="mt-10">Loading orders…</p>
+      ) : orderState === "error" ? (
+        <div role="alert" className="mt-10">
+          <p>We couldn’t load your orders.</p>
+          <Button className="mt-3" onClick={() => { setOrderState("loading"); setOrderAttempt(n => n + 1); }}>
+            Retry orders
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Section title="Order requests" count={requests.length} empty="New requests from customers show up here for you to quote.">
+            {requests.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
+          </Section>
+          <Section title="Current orders" count={current.length} empty="Paid orders you're working on appear here.">
+            {current.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
+          </Section>
+          <Section title="Order history" count={history.length} empty="Delivered and closed orders land here.">
+            {history.map((o) => <li key={o.id}><OrderCard order={o} viewer="VENDOR" /></li>)}
+          </Section>
+        </>
+      )}
     </>
   );
 }
