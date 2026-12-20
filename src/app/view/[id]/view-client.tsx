@@ -6,6 +6,7 @@ import { TreeCanvasLazy } from "@/components/playground/tree-canvas-lazy";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { repo } from "@/lib/repo";
+import { toast } from "@/lib/store/toast";
 import type { Design } from "@/lib/types";
 
 /** Read-only viewer: opened from a shared link, or by a vendor previewing an order. No tools. */
@@ -14,8 +15,11 @@ export function ViewClient({ id }: { id: string }) {
   const [design, setDesign] = useState<Design | null | undefined>(undefined);
 
   useEffect(() => {
-    void repo.getDesign(id).then(setDesign);
-  }, [id]);
+    if (!ready) return;
+    let active = true;
+    void repo.getDesign(id).then(value => { if (active) setDesign(value); }).catch(error => { if (active) { setDesign(null); toast(error instanceof Error ? error.message : "Could not load tree."); } });
+    return () => { active = false; };
+  }, [id, ready, user?.id]);
 
   if (design === undefined) {
     return (

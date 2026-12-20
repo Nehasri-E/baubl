@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { VendorCard } from "@/components/vendors/vendor-card";
+import { toast } from "@/lib/store/toast";
 import { repo } from "@/lib/repo";
 import type { Design, Vendor } from "@/lib/types";
 
@@ -13,10 +14,10 @@ export function VendorsClient() {
   const [design, setDesign] = useState<Design | null>(null);
 
   useEffect(() => {
-    void repo.listVendors().then(setVendors);
+    void repo.listVendors().then(setVendors).catch(error => { setVendors([]); toast(error instanceof Error ? error.message : "Could not load vendors."); });
   }, []);
   useEffect(() => {
-    if (designId) void repo.getDesign(designId).then(setDesign);
+    if (designId) void repo.getDesign(designId).then(setDesign).catch(() => setDesign(null));
     else setDesign(null);
   }, [designId]);
 

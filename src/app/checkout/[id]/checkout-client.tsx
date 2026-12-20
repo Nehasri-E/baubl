@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { inr } from "@/lib/catalog";
+import { toast } from "@/lib/store/toast";
 import { nowIso } from "@/lib/ids";
 import { repo } from "@/lib/repo";
 import type { Order } from "@/lib/types";
@@ -17,8 +18,10 @@ export function CheckoutClient({ id }: { id: string }) {
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
-    void repo.getOrder(id).then(setOrder);
-  }, [id]);
+    if (!ready) return;
+    if (!user) { setOrder(null); return; }
+    void repo.getOrder(id).then(setOrder).catch(error => { setOrder(null); toast(error instanceof Error ? error.message : "Could not load order."); });
+  }, [id, ready, user]);
 
   if (!ready || order === undefined) {
     return <div className="mx-auto max-w-xl px-6 py-10 text-sm text-ink-soft">Loading…</div>;
@@ -36,7 +39,7 @@ export function CheckoutClient({ id }: { id: string }) {
 
   if (order.status === "PAID" || order.status === "IN_PROGRESS" || order.status === "DELIVERED") {
     return (
-      <Shell title="Payment received">
+      <Shell title="Demo payment recorded">
         <CheckCircle2 className="mx-auto size-12 text-fir" aria-hidden />
         <p className="mt-3 text-ink-soft">
           {order.vendorName} has been told to start on “{order.designName}”.
@@ -59,10 +62,12 @@ export function CheckoutClient({ id }: { id: string }) {
   async function pay(e: React.FormEvent) {
     e.preventDefault();
     setPaying(true);
-    await new Promise((r) => setTimeout(r, 1100)); // pretend to talk to a payment provider
-    const updated = await repo.updateOrder(order!.id, { status: "PAID", paidAt: nowIso() });
-    setOrder(updated);
-    setPaying(false);
+    try {
+      const updated = await repo.updateOrder(order!.id, { status: "PAID", paidAt: nowIso(), updatedAt: order!.updatedAt });
+      setOrder(updated);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not record demo payment.");
+    } finally { setPaying(false); }
   }
 
   return (
@@ -73,17 +78,11 @@ export function CheckoutClient({ id }: { id: string }) {
       <div className="mt-6 grid gap-6 md:grid-cols-[1.2fr_1fr]">
         <form onSubmit={pay} className="sticker space-y-4 p-5">
           <p className="rounded-lg bg-brass/30 p-3 text-xs font-semibold">
-            Demo checkout. No card is charged and nothing leaves your browser.
+            Demo checkout only. No payment is processed. Do not enter real card details.
           </p>
-          <Field label="Name on card" defaultValue={user.name} autoComplete="cc-name" />
-          <Field label="Card number" defaultValue="4242 4242 4242 4242" inputMode="numeric" autoComplete="cc-number" />
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Expiry" defaultValue="12 / 29" autoComplete="cc-exp" />
-            <Field label="CVC" defaultValue="123" inputMode="numeric" autoComplete="cc-csc" />
-          </div>
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={paying}>
             <Lock className="size-4" aria-hidden />
-            {paying ? "Processing…" : `Pay ${inr(quote)}`}
+            {paying ? "Processing…" : `Simulate payment of ${inr(quote)}`}
           </Button>
         </form>
 
@@ -96,7 +95,7 @@ export function CheckoutClient({ id }: { id: string }) {
               <dt>Agreed price</dt><dd>{inr(quote)}</dd>
             </div>
           </dl>
-          <p className="mt-3 text-xs text-ink-soft">The vendor&apos;s payout starts once this payment goes through.</p>
+          <p className="mt-3 text-xs text-ink-soft">This simulation does not trigger a vendor payout.</p>
         </section>
       </div>
     </div>
@@ -109,14 +108,5 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
       <h1 className="text-4xl">{title}</h1>
       <div className="mt-6">{children}</div>
     </div>
-  );
-}
-
-function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="block text-sm font-semibold">
-      {label}
-      <input {...props} className="sticker-flat mt-1 h-10 w-full px-3 text-sm font-normal" />
-    </label>
   );
 }

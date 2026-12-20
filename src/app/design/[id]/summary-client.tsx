@@ -25,8 +25,11 @@ export function SummaryClient({ id }: { id: string }) {
   const confetti = useRef<ConfettiRef>(null);
 
   useEffect(() => {
-    void repo.getDesign(id).then(setDesign);
-  }, [id]);
+    if (!ready) return;
+    let active = true;
+    void repo.getDesign(id).then(value => { if (active) setDesign(value); }).catch(error => { if (active) { setDesign(null); toast(error instanceof Error ? error.message : "Could not load tree."); } });
+    return () => { active = false; };
+  }, [id, ready, user?.id]);
 
   // Route rules: drafts go back to the editor, non-owners get the read-only viewer.
   useEffect(() => {

@@ -1,5 +1,7 @@
 import type { Design, DesignStatus, Order, Placement, Vendor } from "../types";
 import { localRepo } from "./local";
+import { amplifyRepo } from "./amplify";
+import { awsMode } from "../aws-config";
 
 export interface SaveDesignInput {
   id?: string;
@@ -48,4 +50,4 @@ export interface Repo {
   updateOrder(id: string, patch: Partial<Order>): Promise<Order>;
 }
 
-export const repo: Repo = localRepo;
+export const repo: Repo = awsMode ? amplifyRepo : localRepo;

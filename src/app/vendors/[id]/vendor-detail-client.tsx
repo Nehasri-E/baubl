@@ -27,7 +27,7 @@ export function VendorDetailClient({ id }: { id: string }) {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    void repo.getVendor(id).then(setVendor);
+    void repo.getVendor(id).then(setVendor).catch(error => { setVendor(null); toast(error instanceof Error ? error.message : "Could not load vendor."); });
   }, [id]);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function VendorDetailClient({ id }: { id: string }) {
       const finalised = all.filter((d) => d.status === "FINALISED");
       setDesigns(finalised);
       setDesignId((cur) => (finalised.some((d) => d.id === cur) ? cur : (finalised[0]?.id ?? "")));
-    });
+    }).catch(error => { setDesigns([]); toast(error instanceof Error ? error.message : "Could not load designs."); });
   }, [user]);
 
   if (vendor === undefined) {

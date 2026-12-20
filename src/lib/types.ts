@@ -61,8 +61,10 @@ export interface User {
 export interface PortfolioItem {
   id: string;
   caption: string;
-  /** Uploaded photo (data URL locally, S3 URL on AWS). */
+  /** Uploaded photo in local demo mode. */
   imageUrl?: string;
+  /** Stable S3 object path; resolve a temporary URL when displaying it. */
+  storagePath?: string;
   /** Generated illustration used for seed/demo data. */
   art?: { seed: number; palette: string[] };
 }

@@ -20,7 +20,7 @@ export function CustomerProfile({ user }: { user: User }) {
   }, [user.id]);
 
   useEffect(() => {
-    void load();
+    void load().catch(error => { setDesigns([]); toast(error instanceof Error ? error.message : "Could not load profile."); });
   }, [load]);
 
   if (designs === null) return <p className="text-sm text-ink-soft">Loading…</p>;

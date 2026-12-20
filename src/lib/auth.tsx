@@ -9,6 +9,11 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { signOut as cognitoSignOut } from "aws-amplify/auth";
+import { awsMode } from "./aws-config";
+import { getAwsUser } from "./aws-auth";
+import { AwsAuthDialog } from "@/components/shell/aws-auth-dialog";
+import { toast } from "./store/toast";
 import { SEED_USERS } from "./seed";
 import { uid } from "./ids";
 import type { Role, User } from "./types";
@@ -50,20 +55,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [dialog, setDialog] = useState<{ open: boolean; reason?: string }>({ open: false });
 
   useEffect(() => {
+    if (awsMode) {
+      void getAwsUser().then(setUser).catch(err => toast(err instanceof Error ? err.message : "AWS sign-in unavailable.")).finally(() => setReady(true));
+      return;
+    }
     const id = window.localStorage.getItem(SESSION_KEY);
     setUser(id ? (loadUsers().find((u) => u.id === id) ?? null) : null);
     setReady(true);
   }, []);
 
   const signIn = useCallback((u: User) => {
-    window.localStorage.setItem(SESSION_KEY, u.id);
+    if (!awsMode) window.localStorage.setItem(SESSION_KEY, u.id);
     setUser(u);
     setDialog({ open: false });
   }, []);
 
   const signOut = useCallback(() => {
-    window.localStorage.removeItem(SESSION_KEY);
-    setUser(null);
+    if (awsMode) {
+      void cognitoSignOut().then(() => setUser(null)).catch(err => toast(err instanceof Error ? err.message : "Sign-out failed."));
+    } else {
+      window.localStorage.removeItem(SESSION_KEY);
+      setUser(null);
+    }
   }, []);
 
   const openAuth = useCallback((reason?: string) => setDialog({ open: true, reason }), []);
@@ -76,12 +89,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      <AuthDialog
+      {awsMode ? <AwsAuthDialog open={dialog.open} reason={dialog.reason} onClose={() => setDialog({ open: false })} onSignIn={signIn} /> : <AuthDialog
         open={dialog.open}
         reason={dialog.reason}
         onClose={() => setDialog({ open: false })}
         onSignIn={signIn}
-      />
+      />}
     </AuthContext.Provider>
   );
 }

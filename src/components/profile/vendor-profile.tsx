@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { OrderCard } from "@/components/orders/order-card";
 import { PortfolioImage } from "@/components/vendors/portfolio-image";
 import { Button } from "@/components/ui/button";
-import { fileToDataUrl } from "@/lib/image";
+import { storePortfolioPhoto, removePortfolioPhoto } from "@/lib/image";
 import { uid } from "@/lib/ids";
 import { isActive } from "@/lib/orders";
 import { repo } from "@/lib/repo";
@@ -40,7 +40,7 @@ export function VendorProfile({ user }: { user: User }) {
   }, [user]);
 
   useEffect(() => {
-    void load();
+    void load().catch(error => { setVendor(null); toast(error instanceof Error ? error.message : "Could not load vendor."); });
   }, [load]);
 
   if (vendor === undefined) return <p className="text-sm text-ink-soft">Loading…</p>;
@@ -57,16 +57,18 @@ export function VendorProfile({ user }: { user: User }) {
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
-    const items = await Promise.all(
-      Array.from(files).map(async (f) => ({
-        id: uid(),
-        caption: f.name.replace(/\.[^.]+$/, "").slice(0, 40),
-        imageUrl: await fileToDataUrl(f),
-      })),
-    );
-    await patch({ portfolio: [...vendor!.portfolio, ...items] });
-    toast(items.length === 1 ? "Photo added" : `${items.length} photos added`);
-    if (fileRef.current) fileRef.current.value = "";
+    try {
+      const items = await Promise.all(Array.from(files).map(async (f) => {
+        const id = uid();
+        return { id, caption: f.name.replace(/\.[^.]+$/, "").slice(0, 40), ...await storePortfolioPhoto(f, id) };
+      }));
+      await patch({ portfolio: [...vendor!.portfolio, ...items] });
+      toast(items.length === 1 ? "Photo added" : `${items.length} photos added`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not upload photos.");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
   }
 
   return (
@@ -114,7 +116,12 @@ export function VendorProfile({ user }: { user: User }) {
             <button
               type="button"
               aria-label={`Remove ${p.caption}`}
-              onClick={() => void patch({ portfolio: vendor.portfolio.filter((x) => x.id !== p.id) })}
+              onClick={async () => {
+                try {
+                  await patch({ portfolio: vendor.portfolio.filter((x) => x.id !== p.id) });
+                  if (p.storagePath) await removePortfolioPhoto(p.storagePath);
+                } catch (error) { toast(error instanceof Error ? error.message : "Could not remove photo."); }
+              }}
               className="absolute right-2 top-2 grid size-8 place-items-center rounded-full border-2 border-ink bg-paper hover:bg-berry hover:text-paper"
             >
               <Trash2 className="size-4" aria-hidden />

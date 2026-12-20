@@ -1,6 +1,6 @@
 import { defineAuth } from "@aws-amplify/backend";
 
-/** Email sign-in. Users pick a role at sign-up; the role is stored as a Cognito group. */
+/** Email sign-in. Self-service signups are customers; administrators grant VENDOR group membership. */
 export const auth = defineAuth({
   loginWith: { email: true },
   groups: ["CUSTOMER", "VENDOR"],
